@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Convertidor de Imagen a PDF</title>
+    <!-- Tailwind CSS para un diseño moderno y adaptable -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Biblioteca jsPDF para la generación de PDF en el cliente -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Estilo para ocultar el input de archivo por defecto y usar un label personalizado */
+        #file-upload-input {
+            display: none;
+        }
+        /* Animación sutil para los elementos al pasar el cursor */
+        .hover-lift {
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        .hover-lift:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        /* Estilo para la retroalimentación visual al arrastrar archivos */
+        .drag-over {
+            border-color: #4f46e5; /* indigo-600 */
+            background-color: #eef2ff; /* indigo-50 */
+        }
+        /* Estilos para el botón de eliminar imagen */
+        .delete-btn {
+            transition: background-color 0.2s, transform 0.2s;
+        }
+        .delete-btn:hover {
+            background-color: #dc2626; /* red-600 */
+            transform: scale(1.1);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-200 min-h-screen flex items-center justify-center p-4">
+
+    <div class="w-full max-w-4xl mx-auto bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 md:p-8">
+        
+        <!-- Encabezado -->
+        <div class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-indigo-600 dark:text-indigo-400">Convertidor de Imagen a PDF</h1>
+            <p class="mt-2 text-gray-600 dark:text-gray-400">Arrastra y suelta tus imágenes o selecciónalas para crear un PDF de alta calidad.</p>
+        </div>
+
+        <!-- Área de Carga de Archivos (Zona de Arrastrar y Soltar) -->
+        <div id="drop-zone" class="bg-gray-50 dark:bg-gray-700 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl p-8 text-center mb-6 transition-colors duration-200">
+            <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
+                <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <label for="file-upload-input" class="mt-4 inline-block bg-indigo-600 text-white font-semibold px-6 py-3 rounded-lg cursor-pointer hover:bg-indigo-700 transition-colors duration-200 hover-lift">
+                Seleccionar Imágenes
+            </label>
+            <input id="file-upload-input" type="file" accept="image/png, image/jpeg, image/webp" multiple>
+            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">o arrástralas y suéltalas aquí</p>
+        </div>
+
+        <!-- Vista Previa de Imágenes -->
+        <div id="image-preview-container" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 mb-6 min-h-[120px]">
+            <!-- Las imágenes seleccionadas aparecerán aquí -->
+            <p id="placeholder-text" class="col-span-full text-center text-gray-500 dark:text-gray-400 self-center">Aún no has seleccionado ninguna imagen.</p>
+        </div>
+
+        <!-- Opciones de PDF -->
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-4 my-6">
+            <div class="flex items-center space-x-3">
+                <input type="checkbox" id="resize-checkbox" class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                <label for="resize-checkbox" class="text-sm text-gray-700 dark:text-gray-300 select-none cursor-pointer">Ajustar al ancho más pequeño</label>
+            </div>
+            <div class="flex items-center space-x-3">
+                 <label for="reduction-select" class="text-sm text-gray-700 dark:text-gray-300 select-none">Reducción:</label>
+                 <select id="reduction-select" class="rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50 text-sm dark:bg-gray-700 dark:border-gray-600">
+                     <option value="">Sin reducción</option>
+                     <option value="75">75%</option>
+                     <option value="50">50%</option>
+                     <option value="25">25%</option>
+                     <option value="15">15%</option>
+                 </select>
+            </div>
+        </div>
+
+        <!-- Botón de Generación y Mensajes -->
+        <div class="text-center">
+            <button id="generate-pdf-btn" class="bg-green-600 text-white font-bold px-8 py-4 rounded-lg w-full md:w-auto hover:bg-green-700 transition-colors duration-200 disabled:bg-gray-400 disabled:cursor-not-allowed hover-lift" disabled>
+                Generar PDF
+            </button>
+            <p id="status-message" class="mt-4 text-sm text-gray-600 dark:text-gray-400 h-5"></p>
+        </div>
+
+    </div>
+
+    <script>
+        // Inicialización de jsPDF
+        const { jsPDF } = window.jspdf;
+
+        // Referencias a los elementos del DOM
+        const fileInput = document.getElementById('file-upload-input');
+        const previewContainer = document.getElementById('image-preview-container');
+        const generatePdfBtn = document.getElementById('generate-pdf-btn');
+        const statusMessage = document.getElementById('status-message');
+        const placeholderText = document.getElementById('placeholder-text');
+        const dropZone = document.getElementById('drop-zone');
+        const resizeCheckbox = document.getElementById('resize-checkbox');
+        const reductionSelect = document.getElementById('reduction-select');
+
+        // Almacena los datos de las imágenes cargadas
+        let uploadedImages = [];
+
+        // --- LÓGICA DE ARRASTRAR Y SOLTAR ---
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, preventDefaults, false);
+            document.body.addEventListener(eventName, preventDefaults, false);
+        });
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, () => dropZone.classList.add('drag-over'), false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, () => dropZone.classList.remove('drag-over'), false);
+        });
+
+        dropZone.addEventListener('drop', handleDrop, false);
+
+        function handleDrop(e) {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            processFiles(files);
+        }
+
+        // --- LÓGICA DE SELECCIÓN Y PROCESAMIENTO DE ARCHIVOS ---
+        fileInput.addEventListener('change', (event) => {
+            processFiles(event.target.files);
+            event.target.value = null;
+        });
+
+        function processFiles(files) {
+            if (files.length === 0) return;
+            placeholderText.classList.add('hidden');
+
+            Array.from(files).forEach(file => {
+                if (!file.type.startsWith('image/')) return;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const imageDataUrl = e.target.result;
+                    const img = new Image();
+                    img.onload = () => {
+                        const imageId = `img-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+                        uploadedImages.push({
+                            id: imageId,
+                            dataUrl: imageDataUrl,
+                            width: img.width,
+                            height: img.height,
+                            type: file.type.split('/')[1].toUpperCase()
+                        });
+                        
+                        const previewElement = document.createElement('div');
+                        previewElement.className = 'relative aspect-square rounded-lg overflow-hidden border border-gray-200 dark:border-gray-600 hover-lift';
+                        previewElement.dataset.id = imageId;
+                        previewElement.innerHTML = `
+                            <button data-id="${imageId}" class="delete-btn absolute top-1 right-1 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs font-bold z-10 leading-none" aria-label="Eliminar imagen">&times;</button>
+                            <img src="${imageDataUrl}" alt="${file.name}" class="w-full h-full object-cover">
+                            <div class="absolute bottom-0 left-0 right-0 bg-black bg-opacity-50 text-white text-xs text-center p-1 truncate">${file.name}</div>
+                        `;
+                        previewContainer.appendChild(previewElement);
+                        updateUiState();
+                    };
+                    img.src = imageDataUrl;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // --- LÓGICA DE ELIMINACIÓN DE IMÁGENES ---
+        previewContainer.addEventListener('click', (event) => {
+            if (event.target.classList.contains('delete-btn')) {
+                const idToRemove = event.target.dataset.id;
+                uploadedImages = uploadedImages.filter(img => img.id !== idToRemove);
+                const elementToRemove = previewContainer.querySelector(`[data-id="${idToRemove}"]`);
+                if (elementToRemove) elementToRemove.remove();
+                updateUiState();
+            }
+        });
+
+        function updateUiState() {
+            if (uploadedImages.length > 0) {
+                generatePdfBtn.disabled = false;
+                placeholderText.classList.add('hidden');
+            } else {
+                generatePdfBtn.disabled = true;
+                placeholderText.classList.remove('hidden');
+            }
+        }
+
+        // --- LÓGICA DE GENERACIÓN DE PDF ---
+        generatePdfBtn.addEventListener('click', createPdf);
+
+        function createPdf() {
+            if (uploadedImages.length === 0) {
+                statusMessage.textContent = 'Por favor, selecciona al menos una imagen.';
+                return;
+            }
+
+            statusMessage.textContent = 'Generando PDF, por favor espera...';
+            generatePdfBtn.disabled = true;
+            generatePdfBtn.textContent = 'Procesando...';
+
+            setTimeout(() => {
+                try {
+                    const shouldResize = resizeCheckbox.checked;
+                    const reductionValue = reductionSelect.value;
+                    let reductionFactor = reductionValue ? parseInt(reductionValue) / 100.0 : 1.0;
+
+                    let doc;
+                    const firstImage = uploadedImages[0];
+
+                    if (shouldResize) {
+                        // Lógica para ajustar al ancho más pequeño
+                        let minWidth = Math.min(...uploadedImages.map(img => img.width));
+                        minWidth *= reductionFactor; // Aplicar reducción
+                        
+                        const firstImageNewHeight = (firstImage.height / firstImage.width) * minWidth;
+                        const orientation = minWidth > firstImageNewHeight ? 'l' : 'p';
+                        doc = new jsPDF({ orientation: orientation, unit: 'px', format: [minWidth, firstImageNewHeight] });
+                        
+                        doc.addImage(firstImage.dataUrl, firstImage.type, 0, 0, minWidth, firstImageNewHeight);
+
+                        uploadedImages.slice(1).forEach(image => {
+                            const newHeight = (image.height / image.width) * minWidth;
+                            doc.addPage([minWidth, newHeight], minWidth > newHeight ? 'l' : 'p');
+                            doc.addImage(image.dataUrl, image.type, 0, 0, minWidth, newHeight);
+                        });
+
+                    } else {
+                        // Lógica original: cada página con su tamaño (con reducción opcional)
+                        const pageW = firstImage.width * reductionFactor;
+                        const pageH = firstImage.height * reductionFactor;
+                        const orientation = pageW > pageH ? 'l' : 'p';
+                        doc = new jsPDF({ orientation: orientation, unit: 'px', format: [pageW, pageH] });
+
+                        uploadedImages.forEach((image, index) => {
+                            const finalW = image.width * reductionFactor;
+                            const finalH = image.height * reductionFactor;
+                            if (index > 0) {
+                                doc.addPage([finalW, finalH], finalW > finalH ? 'l' : 'p');
+                            }
+                            doc.addImage(image.dataUrl, image.type, 0, 0, finalW, finalH);
+                        });
+                    }
+                    
+                    doc.save('imagenes-procesadas.pdf');
+                    statusMessage.textContent = '¡PDF generado con éxito!';
+                } catch (error) {
+                    console.error("Error al generar el PDF:", error);
+                    statusMessage.textContent = 'Ocurrió un error al generar el PDF.';
+                } finally {
+                    generatePdfBtn.disabled = false;
+                    generatePdfBtn.textContent = 'Generar PDF';
+                    setTimeout(() => statusMessage.textContent = '', 3000);
+                }
+            }, 100);
+        }
+    </script>
+</body>
+</html>
