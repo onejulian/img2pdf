@@ -60,6 +60,7 @@
             </label>
             <input id="file-upload-input" type="file" accept="image/png, image/jpeg, image/webp" multiple>
             <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">o arrástralas y suéltalas aquí</p>
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">También puedes pegar imágenes con <span class="font-semibold">Ctrl+V</span></p>
         </div>
 
         <!-- Vista Previa de Imágenes -->
@@ -138,6 +139,38 @@
             const dt = e.dataTransfer;
             const files = dt.files;
             processFiles(files);
+        }
+
+        // --- LÓGICA DE PEGAR DESDE PORTAPAPELES ---
+        document.addEventListener('paste', handlePaste, false);
+
+        function handlePaste(e) {
+            const items = e.clipboardData.items;
+            const imageItems = [];
+            
+            // Buscar todos los elementos de imagen en el portapapeles
+            for (let i = 0; i < items.length; i++) {
+                if (items[i].type.indexOf('image') !== -1) {
+                    imageItems.push(items[i]);
+                }
+            }
+            
+            if (imageItems.length > 0) {
+                // Evitar que se pegue en cualquier input de texto si lo hubiera
+                e.preventDefault();
+                
+                const files = imageItems.map(item => {
+                    const blob = item.getAsFile();
+                    // Crear un File con un nombre descriptivo
+                    return new File([blob], `pasted-image-${Date.now()}.${blob.type.split('/')[1]}`, { type: blob.type });
+                });
+                
+                processFiles(files);
+                
+                // Mostrar mensaje de confirmación
+                statusMessage.textContent = `${files.length} imagen(es) pegada(s) desde el portapapeles`;
+                setTimeout(() => statusMessage.textContent = '', 2000);
+            }
         }
 
         // --- LÓGICA DE SELECCIÓN Y PROCESAMIENTO DE ARCHIVOS ---
